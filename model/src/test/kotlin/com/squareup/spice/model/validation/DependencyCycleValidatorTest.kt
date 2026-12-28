@@ -55,6 +55,8 @@ class DependencyCycleValidatorTest {
       ws.slice("main").validate(listOf(DependencyCycleValidator), "/a", "/b", "/c", "/d")
     }
     assertThat(e).hasMessageThat().contains("Cycle detected in 'main' at \"/c\":")
+    // The whole-workspace entry point passes every node as a root, the same way.
+    assertThrows(CyclicReferenceError::class.java) { ws.validate(listOf(DependencyCycleValidator)) }
   }
 
   fun workspace(): Workspace {
