@@ -29,6 +29,22 @@ class ExternalResolverTest {
     assertThat(ExternalResolver.isExternalAddress("/foo/bar")).isFalse()
     assertThat(ExternalResolver.isExternalAddress("/foo/bar:main:unit")).isFalse()
     assertThat(ExternalResolver.isExternalAddress("foo/bar")).isFalse()
+    // A local-looking address is never external, even if it contains "://".
+    assertThat(ExternalResolver.isExternalAddress("/a://b")).isFalse()
+  }
+
+  @Test fun duplicateWorkspaceNamesAreRejected() {
+    val e = assertThrows(InvalidGraph::class.java) {
+      ExternalResolver(
+        externals {
+          workspace("maven").ofType("maven") { artifacts { "lib:lib:1" {} } }
+          workspace("maven").ofType("maven") { artifacts { "lib:lib:2" {} } }
+          workspace("other").ofType("maven") {}
+        }
+      )
+    }
+    assertThat(e).hasMessageThat().contains("maven")
+    assertThat(e).hasMessageThat().doesNotContain("other")
   }
 
   @Test fun exactVersionedKey() {

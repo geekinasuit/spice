@@ -163,6 +163,8 @@ class FakeWorkspaceTest {
     assertThrows(NoSuchAddress::class.java) { ws.nodeAt("maven://org.nope:nope") }
     assertThrows(InvalidAddress::class.java) { ws.nodeAt("nope://junit") }
     assertThrows(NoSuchAddress::class.java) { ws.nodeAt("/q") }
+    // Same as FileWorkspace: a '/'-prefixed address is local, even if it contains "://".
+    assertThrows(NoSuchAddress::class.java) { ws.nodeAt("/a://b") }
   }
 
   @Test fun externalForwardAndReverseDeps() {

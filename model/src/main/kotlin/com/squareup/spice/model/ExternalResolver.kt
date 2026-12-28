@@ -23,9 +23,18 @@ import java.util.concurrent.ConcurrentHashMap
  * Resolved nodes are shallow: they carry no outgoing dependency edges.
  *
  * Successful resolutions are cached; instances are safe to share between threads.
+ *
+ * @throws InvalidGraph if two external workspaces share a name, since an address could not say
+ *   which one it means.
  */
 class ExternalResolver(external: List<ExternalWorkspaceDocument>) {
-  private val workspaces: Map<String, ExternalWorkspaceDocument> = external.associateBy { it.name }
+  private val workspaces: Map<String, ExternalWorkspaceDocument> = run {
+    val duplicates = external.groupBy { it.name }.filterValues { it.size > 1 }.keys
+    if (duplicates.isNotEmpty()) {
+      throw InvalidGraph("Duplicate external workspace names: ${duplicates.joinToString()}")
+    }
+    external.associateBy { it.name }
+  }
   private val resolved = ConcurrentHashMap<String, ExternalNode>()
 
   /**
@@ -58,7 +67,11 @@ class ExternalResolver(external: List<ExternalWorkspaceDocument>) {
   companion object {
     private const val SCHEME_SEPARATOR = "://"
 
-    /** True if [address] has the `<name>://` form of an external address. */
-    fun isExternalAddress(address: String): Boolean = address.indexOf(SCHEME_SEPARATOR) > 0
+    /**
+     * True if [address] has the `<name>://` form of an external address. Addresses starting with
+     * `/` are local, whatever they contain.
+     */
+    fun isExternalAddress(address: String): Boolean =
+      !address.startsWith('/') && address.indexOf(SCHEME_SEPARATOR) > 0
   }
 }

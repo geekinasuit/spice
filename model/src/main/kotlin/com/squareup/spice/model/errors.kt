@@ -44,8 +44,8 @@ class NoSuchAddress @JvmOverloads constructor(
 
 /**
  * An error thrown if an address is unsupported, or invalid in some other way. This can be because
- * it is incoherently structured, or if it represents an external workspace node that is not supported
- * by this graph implementation.
+ * it is incoherently structured, names no declared external workspace, or matches more than one
+ * declared external artifact (see [ExternalResolver]).
  */
 class InvalidAddress @JvmOverloads constructor(
   val address: String,
