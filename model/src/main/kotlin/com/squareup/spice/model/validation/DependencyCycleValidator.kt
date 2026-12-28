@@ -24,7 +24,8 @@ object DependencyCycleValidator : Validator {
   ) {
     // This is single-threaded, so a mutable set is used. Switch to copy-on-write if made concurrent
     nodes.forEach { node ->
-      if (node.address in validated) return
+      // Skip only this node; a bare `return` would exit cycleCheck and skip the remaining roots.
+      if (node.address in validated) return@forEach
       if (node.address in path)
         throw CyclicReferenceError(slice.variant, node.address, path.toList() + node.address)
       path.add(node.address)

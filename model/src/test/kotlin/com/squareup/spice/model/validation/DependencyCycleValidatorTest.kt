@@ -36,6 +36,27 @@ class DependencyCycleValidatorTest {
       .hasMessageThat().contains("Cycle detected in 'main' at \"/g\" from /i:")
   }
 
+  @Test fun cycleAfterAlreadyValidatedRoot() {
+    // Roots in order /a, /b, /c, /d. Checking /a validates /b, so root /b is skipped; the check
+    // must still go on to /c and /d.
+    val ws = FakeWorkspace(
+      workspaceDocument("fake") {
+        definitions {
+          namespace = ""
+          variants { "main" {} }
+        }
+      },
+      ModuleNode("/a", module { variants { "main" { deps { add(Dependency("/b")) } } } }),
+      ModuleNode("/b", module {}),
+      ModuleNode("/c", module { variants { "main" { deps { add(Dependency("/d")) } } } }),
+      ModuleNode("/d", module { variants { "main" { deps { add(Dependency("/c")) } } } })
+    )
+    val e = assertThrows(CyclicReferenceError::class.java) {
+      ws.slice("main").validate(listOf(DependencyCycleValidator), "/a", "/b", "/c", "/d")
+    }
+    assertThat(e).hasMessageThat().contains("Cycle detected in 'main' at \"/c\":")
+  }
+
   fun workspace(): Workspace {
     return FakeWorkspace(
       workspaceDocument("fake") {
