@@ -21,8 +21,10 @@ interface Workspace {
   val document: WorkspaceDocument
 
   /**
-   * A sequence of all nodes present in this workspace. This can be expensive if the underlying
-   * implementation needs to load data in order ot fulfill this.
+   * A sequence of all local nodes (modules and tests) present in this workspace. This can be
+   * expensive if the underlying implementation needs to load data in order ot fulfill this.
+   *
+   * External nodes are not included; they are resolved on demand by [nodeAt].
    */
   @WholeGraph
   val nodes: Sequence<Node>
@@ -51,6 +53,9 @@ interface Workspace {
    * is queried, the appropriate node may be returned - that node must have a "parent" node in the
    * system, such that it could be queried.  e.g., if "/foo/bar:main:unit" exists, "/foo/bar" must
    * exist as a [ModuleNode].
+   *
+   * External addresses (`<name>://...`) resolve against [WorkspaceDocument.external] as described
+   * on [ExternalResolver].
    */
   fun nodeAt(address: String): Node
 
@@ -112,9 +117,9 @@ sealed class FindResult<T : Node> {
 }
 
 // TODO: supply an ExternalWorkspace API similar to Slice, for graph operations.
-//       This can encapsulate any resolution logic needed to let external workspaces participate
-//       in normal graph operations, either in a shallow (no deps) or deep (resolved deps) mode.
-//       For now this doc just provides the raw metadata.
+//       External nodes currently participate in graph operations in a shallow mode only (they
+//       resolve, and are the targets of edges, but have no outgoing edges). A deep mode would
+//       also surface each artifact's declared deps (ExternalNodeConfiguration.deps).
 
 /**
  * A variant-constrained view of the workspace, and the locus of all graph operations.

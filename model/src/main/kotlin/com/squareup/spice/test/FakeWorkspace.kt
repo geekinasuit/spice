@@ -1,6 +1,7 @@
 package com.squareup.spice.test
 
 import com.squareup.spice.model.Edge
+import com.squareup.spice.model.ExternalResolver
 import com.squareup.spice.model.FindResult
 import com.squareup.spice.model.FindResult.GeneralFindResult
 import com.squareup.spice.model.FindResult.TestFindResult
@@ -21,6 +22,9 @@ import com.squareup.spice.model.util.toSetMultimap
  *
  * While not as feature-full as [com.squareup.spice.serialization.FileWorkspace] it does parse out
  * test nodes from module documents in ModuleNodes, etc.
+ *
+ * External addresses resolve on demand against the document's external workspaces, as in
+ * FileWorkspace; they are not part of [nodes] and have no outgoing edges.
  *
  * It is not optimized for large scale, nor for multithreaded operation.
  */
@@ -47,6 +51,10 @@ class FakeWorkspace private constructor(
             }
           }
         }
+        is ExternalNode -> throw IllegalArgumentException(
+          "External node ${it.address} can't be added to FakeWorkspace; declare its artifact in " +
+            "the workspace document's external workspaces instead."
+        )
         else -> nodes.add(it.address to it)
       }
       nodes
@@ -69,7 +77,11 @@ class FakeWorkspace private constructor(
       .toSetMultimap()
   }
 
-  override fun nodeAt(address: String) = nodeIndex[address] ?: throw NoSuchAddress(address)
+  private val externalResolver = ExternalResolver(document.external)
+
+  override fun nodeAt(address: String): Node = nodeIndex[address]
+    ?: if (ExternalResolver.isExternalAddress(address)) externalResolver.resolve(address)
+    else throw NoSuchAddress(address)
 
   override fun findModule(path: String) = nodeIndex.values
     .filterIsInstance<ModuleNode>()
@@ -112,7 +124,6 @@ class FakeWorkspace private constructor(
         addr to when (node) {
           is ModuleNode -> node.module.variants[variant]!!.deps.map { SimpleEdge(it.target, it.tags) }
           is TestNode -> node.config.deps.map { SimpleEdge(it.target, it.tags) }
-          is ExternalNode -> TODO("External nodes not yet validated")
           else -> throw IllegalStateException("Unsupported node type ${node::class.qualifiedName}")
         }
       }.toMap()
@@ -128,7 +139,6 @@ class FakeWorkspace private constructor(
           is TestNode -> node.config.deps.forEach {
             outer.getOrPut(it.target) { linkedSetOf() }.add(SimpleEdge(addr, it.tags))
           }
-          is ExternalNode -> TODO("External nodes not yet validated")
           else -> throw IllegalStateException("Unsupported node type ${node::class.qualifiedName}")
         }
       }
