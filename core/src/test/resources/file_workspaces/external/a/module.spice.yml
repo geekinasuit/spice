@@ -1,0 +1,6 @@
+---
+name: a
+variants:
+  main:
+    deps:
+      - maven://com.google.truth:truth

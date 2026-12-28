@@ -2,6 +2,17 @@ load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")
 load("//tools:junit5.bzl", "kt_jvm_test")
 
 kt_jvm_test(
+    name = "ExternalResolverTest",
+    srcs = ["ExternalResolverTest.kt"],
+    friends = ["//model"],
+    test_class = "com.squareup.spice.model.ExternalResolverTest",
+    deps = [
+        "@maven//:com_google_truth_truth",
+        "@maven//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+kt_jvm_test(
     name = "FakeWorkspaceTest",
     srcs = ["FakeWorkspaceTest.kt"],
     friends = ["//model"],
