@@ -206,23 +206,18 @@ class FileWorkspace internal constructor(
   }
 
   private fun FileSlice.registerDeps(address: String, deps: List<Dependency>) {
-    depsIndex[address] = deps.mapNotNull { dep ->
-      // TODO: Handle external workspaces procedurally
-      if (localOnly && !dep.target.startsWith('/')) null
-      else if (dep.target == address) null
-      else SimpleEdge(dep.target, dep.tags)
-    }
-    deps.forEach { dep ->
-      // TODO: Handle external workspaces procedurally
-      if (!localOnly || dep.target.startsWith('/')) {
-        if (dep.target != address) {
-          rdepsIndex
-            .getOrPut(dep.target) { newSetFromMap(ConcurrentHashMap()) }
-            .add(SimpleEdge(address, dep.tags))
-        }
-      }
+    val indexed = deps.filter { dep -> isIndexedEdge(source = address, target = dep.target) }
+    depsIndex[address] = indexed.map { dep -> SimpleEdge(dep.target, dep.tags) }
+    indexed.forEach { dep ->
+      rdepsIndex
+        .getOrPut(dep.target) { newSetFromMap(ConcurrentHashMap()) }
+        .add(SimpleEdge(address, dep.tags))
     }
   }
+
+  /** Self-edges are never indexed; external targets only when not [localOnly]. */
+  private fun isIndexedEdge(source: String, target: String): Boolean =
+    target != source && (!localOnly || target.startsWith('/'))
 
   /**
    * Identifies the module in which the given [path], specified as an absolute path relative to the
