@@ -1,0 +1,11 @@
+---
+name: b
+variants:
+  main:
+    deps:
+      - /a
+      - maven://com.google.truth:truth
+    tests:
+      unit:
+        deps:
+          - /b

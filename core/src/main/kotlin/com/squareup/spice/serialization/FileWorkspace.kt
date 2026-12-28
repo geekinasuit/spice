@@ -2,6 +2,7 @@ package com.squareup.spice.serialization
 
 import com.squareup.spice.model.Dependency
 import com.squareup.spice.model.Edge
+import com.squareup.spice.model.ExternalResolver
 import com.squareup.spice.model.FindResult
 import com.squareup.spice.model.InvalidAddress
 import com.squareup.spice.model.InvalidGraph
@@ -36,7 +37,9 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * A workspace which reads serialized YAML documents to load metadata about its modules.
  *
- * At present, it also ignores any known external workspaces
+ * External addresses (e.g. `maven://junit`) resolve against the workspace's declared external
+ * workspaces via [ExternalResolver]. They are not loaded from disk, are not part of [nodes], and
+ * have no outgoing dependency edges.
  *
  * > Note: [FileWorkspace] is expected to be threadsafe, but not race-free. It does rest on the
  * > assumption that the file loaded will be the same if it's loaded multiple times, so the loading
@@ -54,7 +57,6 @@ class FileWorkspace internal constructor(
   internal val pathLookupIndex: PathIndex,
   private val dynamicallyLoadModulesAlongPath: Boolean = true,
   private val threadCount: Int = 1,
-  private val localOnly: Boolean = true,
   private val tracer: Tracer,
   private val followSymlinks: Boolean,
   /** Filename this workspace will scan for module content. */
@@ -70,6 +72,8 @@ class FileWorkspace internal constructor(
   var fullyLoaded = false; private set
 
   private val rootDir: File = root.parentFile!!
+  private val externalResolver = ExternalResolver(document.external)
+
   companion object {
     fun fromFile(
       file: File, dynamicallyLoadModulesAlongPath: Boolean = true,
@@ -153,10 +157,8 @@ class FileWorkspace internal constructor(
         nodeIndex[address] ?: throw NoSuchAddress(address)
       }
       address.startsWith("/") -> nodeIndex.getOrPut(address) { loadModule(address) }
-      else -> {
-        // TODO: Handle external addresses, presumably by delegation
-        throw InvalidAddress(address)
-      }
+      ExternalResolver.isExternalAddress(address) -> externalResolver.resolve(address)
+      else -> throw InvalidAddress(address)
     }
   }
 
@@ -215,9 +217,8 @@ class FileWorkspace internal constructor(
     }
   }
 
-  /** Self-edges are never indexed; external targets only when not [localOnly]. */
-  private fun isIndexedEdge(source: String, target: String): Boolean =
-    target != source && (!localOnly || target.startsWith('/'))
+  /** Self-edges are never indexed. */
+  private fun isIndexedEdge(source: String, target: String): Boolean = target != source
 
   /**
    * Identifies the module in which the given [path], specified as an absolute path relative to the
@@ -331,7 +332,7 @@ class FileWorkspace internal constructor(
       when (node) {
         is ModuleNode -> depsIndex[node.address] ?: listOf()
         is TestNode -> depsIndex[node.address] ?: listOf()
-        is ExternalNode -> listOf() // TODO - support external addresses.
+        is ExternalNode -> listOf() // External nodes are shallow (no outgoing edges).
         else -> throw IllegalStateException("Unsupported node type ${node::class}")
       }
     }
@@ -341,9 +342,7 @@ class FileWorkspace internal constructor(
     override fun dependenciesOn(node: Node): List<Edge> {
       if (!workspace.fullyLoaded) { workspace.doCompleteLoad() }
       return when (node) {
-        is ModuleNode -> rdepsIndex[node.address]?.toList() ?: listOf()
-        is TestNode -> rdepsIndex[node.address]?.toList() ?: listOf()
-        // TODO - support external addresses.
+        is ModuleNode, is TestNode, is ExternalNode -> rdepsIndex[node.address]?.toList() ?: listOf()
         else -> throw IllegalStateException("Unsupported node type ${node::class}")
       }
     }

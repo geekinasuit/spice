@@ -1,0 +1,24 @@
+---
+name: "external"
+
+definitions:
+  namespace: "spice.test.example.external"
+  tools: ["kotlin"]
+  variants:
+    main:
+      srcs: ["src/main"]
+      tests:
+        unit:
+          srcs: ["src/test"]
+          deps:
+            - maven://junit
+
+declared_tools:
+  - name: kotlin
+
+external:
+  - name: maven
+    type: maven
+    artifacts:
+      junit:junit:4.13:
+      com.google.truth:truth:1.0:

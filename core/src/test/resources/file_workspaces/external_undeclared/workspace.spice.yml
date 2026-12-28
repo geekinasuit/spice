@@ -1,0 +1,18 @@
+---
+name: "external_undeclared"
+
+definitions:
+  namespace: "spice.test.example.external_undeclared"
+  tools: ["kotlin"]
+  variants:
+    main:
+      srcs: ["src/main"]
+
+declared_tools:
+  - name: kotlin
+
+external:
+  - name: maven
+    type: maven
+    artifacts:
+      junit:junit:4.13:

@@ -8,6 +8,7 @@ import com.squareup.spice.model.FindResult.TestFindResult
 import com.squareup.spice.model.FindResult.VariantFindResult
 import com.squareup.spice.model.InvalidAddress
 import com.squareup.spice.model.NoSuchAddress
+import com.squareup.spice.model.Node.ExternalNode
 import com.squareup.spice.model.traversal.DepsCollector
 import com.squareup.spice.model.validation.DependencyCycleValidator
 import com.squareup.spice.model.validation.STANDARD_VALIDATORS
@@ -204,6 +205,55 @@ class FileWorkspaceTest {
       ws.validate(STANDARD_VALIDATORS)
     }
     assertThat(e).hasMessageThat().contains("No such address found in graph: /q")
+  }
+
+  @Test fun externalNodeLookup() {
+    val ws = workspace("external")
+    assertThat(ws.nodeAt("maven://junit")).isEqualTo(ExternalNode("maven://junit"))
+    assertThat(ws.slice("main").nodeAt("maven://com.google.truth:truth").address)
+      .isEqualTo("maven://com.google.truth:truth")
+    assertThrows(NoSuchAddress::class.java) { ws.nodeAt("maven://org.nope:nope") }
+    assertThrows(InvalidAddress::class.java) { ws.nodeAt("nope://junit") }
+  }
+
+  @Test fun externalForwardAndReverseDeps() {
+    val ws = workspace("external").apply { loadAll() }
+    with(ws.slice("main")) {
+      assertThat(dependenciesOf("/b").map { it.target })
+        .containsExactly("/a", "maven://com.google.truth:truth")
+      assertThat(dependenciesOf("/a:main:unit").map { it.target }).containsExactly("maven://junit")
+      // External nodes are shallow: no outgoing edges.
+      assertThat(dependenciesOf("maven://com.google.truth:truth")).isEmpty()
+      assertThat(dependenciesOn("maven://com.google.truth:truth").map { it.target })
+        .containsExactly("/a", "/b")
+      assertThat(dependenciesOn("maven://junit").map { it.target })
+        .containsExactly("/a:main:unit", "/b:main:unit")
+    }
+  }
+
+  @Test fun externalTraversalAndValidation() {
+    val ws = workspace("external")
+    ws.loadAll()
+    ws.validate(STANDARD_VALIDATORS)
+    // Externals are resolved on demand and aren't part of the workspace's own node set.
+    assertThat(ws.nodeIndex.keys).containsExactly("/a", "/b", "/a:main:unit", "/b:main:unit")
+    assertThat(ws.nodes.filterIsInstance<ExternalNode>().toList()).isEmpty()
+    val slice = ws.slice("main")
+    with(DepsCollector()) {
+      visit(slice, slice.nodeAt("/b:main:unit"))
+      assertThat(deps).containsExactly(
+        "/b:main:unit", "/b", "maven://junit", "/a", "maven://com.google.truth:truth"
+      )
+    }
+  }
+
+  @Test fun externalUndeclaredArtifact() {
+    val ws = workspace("external_undeclared")
+    val e = assertThrows(NoSuchAddress::class.java) {
+      ws.loadAll()
+      ws.validate(STANDARD_VALIDATORS)
+    }
+    assertThat(e).hasMessageThat().contains("maven://org.nope:nope")
   }
 
   // Permit self-cycles for now.
