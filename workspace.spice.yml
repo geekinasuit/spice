@@ -27,7 +27,12 @@ external:
       repositories:
         - central:http://repo1.maven.org
     artifacts:
+      com.fasterxml.jackson.core:jackson-annotations:2.11.0:
+      com.fasterxml.jackson.core:jackson-databind:2.11.0:
+      com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.11.0:
+      com.fasterxml.jackson.module:jackson-module-kotlin:2.11.0:
       com.google.truth:truth:1.0:
       junit:junit:4.13:
+      org.jetbrains.kotlinx:kotlinx-coroutines-core:1.5.2:
 
 

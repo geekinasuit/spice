@@ -79,6 +79,13 @@ class ExternalResolverTest {
     assertThrows(NoSuchAddress::class.java) { resolver.resolve("blah://junit") }
   }
 
+  @Test fun successfulResolutionsAreCached() {
+    assertThat(resolver.resolve("maven://junit")).isSameInstanceAs(resolver.resolve("maven://junit"))
+    // Failures aren't cached as successes.
+    assertThrows(NoSuchAddress::class.java) { resolver.resolve("maven://org.nope:nope") }
+    assertThrows(NoSuchAddress::class.java) { resolver.resolve("maven://org.nope:nope") }
+  }
+
   @Test fun emptyRemainder() {
     assertThrows(InvalidAddress::class.java) { resolver.resolve("maven://") }
   }
