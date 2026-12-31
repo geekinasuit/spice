@@ -13,14 +13,6 @@ build/
 # Gradle's own per-project cache/state dir (distinct from gradle/wrapper/ above).
 .gradle/
 
-# FileWorkspaceTest's with_symlinks fixture is checked in as a tarball (symlinks don't
-# survive git checkout reliably cross-platform) and extracted here at test-run time by
-# extractWorkspace(). Bazel's sandboxed test execution never touches the real source
-# tree, so this only shows up as working-tree pollution under Gradle.
-core/src/test/resources/file_workspaces/with_symlinks/a/
-core/src/test/resources/file_workspaces/with_symlinks/a_symlink
-core/src/test/resources/file_workspaces/with_symlinks/foo/
-core/src/test/resources/file_workspaces/with_symlinks/workspace.spice.yml
 # Compiled class file
 *.class
 
