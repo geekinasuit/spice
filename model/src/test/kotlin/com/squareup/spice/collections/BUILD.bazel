@@ -1,0 +1,12 @@
+load("//tools:junit5.bzl", "kt_jvm_test")
+
+kt_jvm_test(
+    name = "DeterministicTest",
+    srcs = ["DeterministicTest.kt"],
+    test_class = "com.squareup.spice.collections.DeterministicTest",
+    deps = [
+        "//model",
+        "@maven//:com_google_truth_truth",
+        "@maven//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
