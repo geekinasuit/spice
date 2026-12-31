@@ -16,6 +16,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.io.FileNotFoundException
 
@@ -145,34 +146,34 @@ class FileWorkspaceTest {
   }
 
   /**
-   * bazel copies data directories and resolves (not copies) symlinks, so extract this one from
-   * a tarball, to preserve it.
+   * bazel copies data directories and resolves (not copies) symlinks, so this fixture is checked
+   * in as a tarball. Extract it into [into] (a per-test temp dir), never next to the tarball:
+   * the fixture directory may be the source tree (Gradle) or read-only runfiles (Bazel).
    */
-  fun extractWorkspace(tag: String) {
-    val dir = File("$workspaces/$tag")
-    val tarball = dir.resolve("$tag.tgz")
+  fun extractWorkspace(tag: String, into: File): File {
+    val tarball = workspaces.resolve(tag).resolve("$tag.tgz")
     require(tarball.exists()) {
       "No such tarball $tarball"
     }
-    val builder = ProcessBuilder().apply {
-      command("sh", "-c", "tar xvfz $tarball -C $dir")
-      directory(File("/tmp"))
-    }
-    val exitCode = builder.start().waitFor()
-    assertThat(exitCode).isEqualTo(0)
+    val process = ProcessBuilder("tar", "xfz", tarball.path, "-C", into.path)
+      .redirectErrorStream(true)
+      .start()
+    val output = process.inputStream.bufferedReader().readText()
+    assertWithMessage("tar failed: $output").that(process.waitFor()).isEqualTo(0)
+    return into
   }
 
-  @Test fun loadAllWithSymlinksEnabled() {
-    extractWorkspace("with_symlinks")
-    val ws = workspace("with_symlinks", followSymlinks = true)
+  @Test fun loadAllWithSymlinksEnabled(@TempDir tmp: File) {
+    val root = extractWorkspace("with_symlinks", into = tmp)
+    val ws = workspaceAt(root, followSymlinks = true)
     assertThat(ws.nodeIndex).isEmpty()
     ws.loadAll()
     assertThat(ws.nodeIndex.size).isEqualTo(6)
   }
 
-  @Test fun loadAllWithSymlinksDisabled() {
-    extractWorkspace("with_symlinks")
-    val ws = workspace("with_symlinks")
+  @Test fun loadAllWithSymlinksDisabled(@TempDir tmp: File) {
+    val root = extractWorkspace("with_symlinks", into = tmp)
+    val ws = workspaceAt(root)
     assertThat(ws.nodeIndex).isEmpty()
     ws.loadAll()
     assertThat(ws.nodeIndex.size).isEqualTo(2)
@@ -397,9 +398,15 @@ class FileWorkspaceTest {
     tag: String,
     loadOnLookup: Boolean = true,
     followSymlinks: Boolean = false
+  ): FileWorkspace = workspaceAt(workspaces.resolve(tag), loadOnLookup, followSymlinks)
+
+  private fun workspaceAt(
+    root: File,
+    loadOnLookup: Boolean = true,
+    followSymlinks: Boolean = false
   ): FileWorkspace =
     FileWorkspace.fromFile(
-      workspaces.resolve(tag).resolve("workspace.spice.yml"),
+      root.resolve("workspace.spice.yml"),
       dynamicallyLoadModulesAlongPath = loadOnLookup,
       followSymlinks = followSymlinks
     )
